@@ -251,14 +251,17 @@ export class DbParser {
                 'N/A' AS "check",
                 CASE
                     WHEN c.column_default LIKE 'nextval%' THEN True
+                    WHEN c.is_identity = 'YES' THEN True
                     ELSE False
                 END AS autoincrement,
                 CASE
                     WHEN c.column_default LIKE 'nextval%' THEN 'sequence'
+                    WHEN c.is_identity = 'YES'            THEN 'sequence'
                     WHEN c.column_default LIKE '%cuid%'   THEN 'cuid'
                     WHEN c.column_default LIKE '%uuid%'   THEN 'uuid'
                     ELSE 'none'
                 END AS generated_type,
+                c.is_generated = 'ALWAYS' AS is_computed,
                 enum_info.enum_values,
                 CASE
                     WHEN c.column_name IN ('updatedAt', 'updated_at', 'createdAt', 'created_at')
@@ -294,6 +297,7 @@ export class DbParser {
                 unique,
                 autoincrement,
                 generated_type,
+                is_computed,
                 enum_values: enumValues,
                 is_updated_at,
             } = row;
@@ -323,7 +327,8 @@ export class DbParser {
             }
 
             let generatedType: ColumnGeneratedType = generated_type as ColumnGeneratedType;
-            let isGenerated: boolean = generated_type !== 'none';
+            // GENERATED ALWAYS AS (...) columns can never be written to
+            let isGenerated: boolean = generated_type !== 'none' || is_computed;
             if (primary_key && type === "text" && !defaultValue) {
                 isGenerated = true;
                 generatedType = "cuid";
